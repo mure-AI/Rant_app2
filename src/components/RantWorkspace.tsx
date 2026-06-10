@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { createMockAnalysis } from "@/lib/mockAnalysis";
 import type { AnalysisResult } from "@/types/analysis";
 import { Disclaimer } from "./Disclaimer";
 import { ResultsPlaceholder } from "./ResultsPlaceholder";
@@ -16,20 +15,41 @@ export function RantWorkspace() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [status, setStatus] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleTextSubmit(text: string) {
-    setIsLoading(true);
-    setStatus("Looking for the shape under the noise...");
-    setAnalysis(null);
+  setIsLoading(true);
+  setStatus("Analyzing your rant...");
+  setError("");
+  setAnalysis(null);
 
-    await new Promise((resolve) => setTimeout(resolve, 900));
+  try {
+    const response = await fetch("/api/analyze", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        inputText: text,
+        inputType: "text"
+      })
+    });
 
-    const mockResult = createMockAnalysis(text);
+    const data = await response.json();
 
-    setAnalysis(mockResult);
-    setStatus("Mock analysis ready.");
+    if (!response.ok) {
+      throw new Error(data.error || "Analysis failed.");
+    }
+
+    setAnalysis(data);
+    setStatus("Analysis ready.");
+  } catch (caught) {
+    setError(caught instanceof Error ? caught.message : "Something went wrong.");
+    setStatus("");
+  } finally {
     setIsLoading(false);
   }
+}
 
   return (
     <main className="mx-auto grid min-h-[calc(100vh-88px)] w-full max-w-6xl gap-6 px-4 pb-10 sm:px-6 lg:grid-cols-[0.85fr_1.15fr]">
@@ -78,6 +98,7 @@ export function RantWorkspace() {
         </div>
 
         {status ? <p className="mt-4 text-sm font-bold text-stone-600">{status}</p> : null}
+        {error ? <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
 
         <div className="mt-6">
           <Disclaimer />
