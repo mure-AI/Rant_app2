@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { createMockAnalysis } from "@/lib/mockAnalysis";
+import type { AnalysisResult } from "@/types/analysis";
 import { Disclaimer } from "./Disclaimer";
 import { ResultsPlaceholder } from "./ResultsPlaceholder";
+import { ResultsSummary } from "./ResultsSummary";
 import { TextInputPanel } from "./TextInputPanel";
 import { VoiceInputPanel } from "./VoiceInputPanel";
 
@@ -10,6 +13,23 @@ type InputMode = "text" | "voice";
 
 export function RantWorkspace() {
   const [mode, setMode] = useState<InputMode>("text");
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [status, setStatus] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  async function handleTextSubmit(text: string) {
+    setIsLoading(true);
+    setStatus("Looking for the shape under the noise...");
+    setAnalysis(null);
+
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const mockResult = createMockAnalysis(text);
+
+    setAnalysis(mockResult);
+    setStatus("Mock analysis ready.");
+    setIsLoading(false);
+  }
 
   return (
     <main className="mx-auto grid min-h-[calc(100vh-88px)] w-full max-w-6xl gap-6 px-4 pb-10 sm:px-6 lg:grid-cols-[0.85fr_1.15fr]">
@@ -50,15 +70,23 @@ export function RantWorkspace() {
         </div>
 
         <div className="mt-6">
-          {mode === "text" ? <TextInputPanel /> : <VoiceInputPanel />}
+          {mode === "text" ? (
+            <TextInputPanel disabled={isLoading} onSubmit={handleTextSubmit} />
+          ) : (
+            <VoiceInputPanel />
+          )}
         </div>
+
+        {status ? <p className="mt-4 text-sm font-bold text-stone-600">{status}</p> : null}
 
         <div className="mt-6">
           <Disclaimer />
         </div>
       </section>
 
-      <ResultsPlaceholder />
+      <section className="min-h-[420px] rounded-lg border border-stone-300 bg-white/70 p-5 shadow-sm sm:p-7">
+        {analysis ? <ResultsSummary analysis={analysis} /> : <ResultsPlaceholder />}
+      </section>
     </main>
   );
 }
