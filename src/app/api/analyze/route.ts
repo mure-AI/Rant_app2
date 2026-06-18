@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { analyzeRequestSchema } from "@/lib/validators";
 import { analysisResultSchema } from "@/types/analysis";
+import { detectSafetyLevel, urgentSafetyAnalysis } from "@/lib/safety";
 
-const analyzeRequestSchema = z.object({
-  inputText: z.string().trim().min(20, "Please provide at least 20 characters."),
-  inputType: z.enum(["text", "voice"]).optional()
-});
-
+/**
+ * Fallback analysis when OpenAI is unavailable.
+ * 
+ * Uses keyword-based heuristics to classify emotion and problem type.
+ * Always returns a valid AnalysisResult that matches the schema.
+ */
 function createFallbackAnalysis(inputText: string) {
   const lowerInput = inputText.toLowerCase();
 
@@ -73,6 +75,15 @@ export async function POST(request: Request) {
     const body = await request.json();
     const payload = analyzeRequestSchema.parse(body);
 
+    // Check safety level FIRST, before any AI call
+    const safetyLevel = detectSafetyLevel(payload.inputText);
+    if (safetyLevel === "urgent") {
+      // Return crisis resources immediately, skip LLM
+      const urgentResult = urgentSafetyAnalysis(payload.inputText);
+      return NextResponse.json(urgentResult);
+    }
+
+    // For now, use fallback (Day 4.5 will wire real OpenAI here)
     const analysis = createFallbackAnalysis(payload.inputText);
 
     return NextResponse.json(analysis);
